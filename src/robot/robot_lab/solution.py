@@ -38,8 +38,49 @@ def fk_2link(q, l1: float = 0.4, l2: float = 0.3) -> np.ndarray:
         End-effector position ``array([x, y])``.
     """
     # BEGIN TODO 1
+    q1 = q[0]
+    q2 = q[1]
+    x = l1 * np.cos(q1) + l2 * np.cos(q1 + q2)
+    y = l1 * np.sin(q1) + l2 * np.sin(q1 + q2)
+    return np.array([x, y])
     raise NotImplementedError("TODO 1 chưa làm")
     # END TODO 1
+
+
+#Hàm phụ tính sẵn động học ngược, trả về 1 list gồm 0 hoặc 1 hoặc 2 tuple, mỗi tuple có dạng: (q1, q2) là nghiệm của động học ngược
+def arm_ik(l1: float, l2: float, x: float, y: float) -> list[tuple[float, float]]:
+    '''
+    Đầu vào: 
+       l1, l2: độ dài hai khâu (m)
+       x, y: tọa độ điểm đích (m)
+    Đầu ra: danh sách các nghiệm (q1, q2) (rad), có 0, 1 hoặc 2 nghiệm
+    '''
+    if l1 <= 0 or l2 <= 0:
+        raise ValueError("Link lengths must be positive.")
+
+    cos_q2 = (x * x + y * y - l1 * l1 - l2 * l2) / (2 * l1 * l2)
+    tolerance = 1e-12
+    if cos_q2 < -1 - tolerance or cos_q2 > 1 + tolerance:
+        return []
+
+    cos_q2 = max(-1.0, min(1.0, cos_q2))
+    q2_magnitude = math.acos(cos_q2)
+
+    if q2_magnitude == 0 or q2_magnitude == np.pi:
+        if x == 0 and y == 0 and l1 == l2:
+            return [(0.0, np.pi)]
+        q1 = math.atan2(y, x) - math.atan2(
+            l2 * math.sin(q2_magnitude),
+            l1 + l2 * math.cos(q2_magnitude),
+        )
+        return [(q1, q2_magnitude)]
+
+    solutions = []
+    for q2 in (q2_magnitude, -q2_magnitude):
+        q1 = math.atan2(y, x) - math.atan2(l2 * math.sin(q2), l1 + l2 * math.cos(q2))
+        solutions.append((wrap(q1), wrap(q2)))
+    return solutions
+
 
 
 def ik_2link(x: float, y: float, l1: float = 0.4, l2: float = 0.3, elbow_up: bool = True):
@@ -51,6 +92,18 @@ def ik_2link(x: float, y: float, l1: float = 0.4, l2: float = 0.3, elbow_up: boo
         Both angles wrapped to ``[-pi, pi)``.
     """
     # BEGIN TODO 1
+    solutions = arm_ik(l1, l2, x, y)
+    if len(solutions) == 0:
+        return None
+    elif len(solutions) == 1:
+        return np.array(solutions[0])
+    else:
+        if elbow_up:
+            return np.array(solutions[1])
+        else: 
+            return np.array(solutions[0])
+            
+    
     raise NotImplementedError("TODO 1 chưa làm")
     # END TODO 1
 
